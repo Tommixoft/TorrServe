@@ -3,7 +3,6 @@ package ru.yourok.torrserve.ui.fragments.main.update.server
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.google.gson.Gson
 import kotlinx.coroutines.*
 import ru.yourok.torrserve.R
 import ru.yourok.torrserve.app.App
@@ -20,7 +19,7 @@ import java.util.zip.ZipFile
 import androidx.core.net.toUri
 
 object UpdaterServer {
-    private var version: ServVersion? = null
+    private var version: String? = null
     private var error: String = ""
     private val serverFile = ServerFile()
 
@@ -59,7 +58,6 @@ object UpdaterServer {
             http.getInputStream().also { content ->
                 content ?: throw IOException("error connect server, url: $url")
 
-                val serverFile = ServerFile()
                 val updateFile = File(App.context.filesDir, "torrserver_update")
                 val contentLength = http.getSize()
 
@@ -82,14 +80,7 @@ object UpdaterServer {
                     }
                     fileOut.flush()
                     fileOut.close()
-                    if (!updateFile.renameTo(serverFile)) {
-                        updateFile.delete()
-                        throw IOException("error write torrserver update")
-                    }
-                    if (!serverFile.setExecutable(true)) {
-                        serverFile.delete()
-                        throw IOException("error set exec permission")
-                    }
+                    installUpdate(updateFile)
                 }
             }
         }
@@ -98,7 +89,24 @@ object UpdaterServer {
         }
     }
 
+    private fun installUpdate(updateFile: File) {
+        // the watchdog may have relaunched the old server in the meantime
+        serverFile.stop()
+        if (!updateFile.renameTo(serverFile)) {
+            updateFile.delete()
+            throw IOException("error write torrserver update")
+        }
+        if (!serverFile.setExecutable(true)) {
+            serverFile.delete()
+            throw IOException("error set exec permission")
+        }
+    }
+
     fun updateFromFile(filePath: String) {
+        val file = File(filePath)
+        if (!file.canRead()) {
+            throw IOException("can't read $filePath")
+        }
         if (TorrService.isLocal() && Api.echo().isNotEmpty()) {
 //            if (Accessibility.isEnabledService(App.context))
 //                Accessibility.enableService(App.context, false)
@@ -109,21 +117,18 @@ object UpdaterServer {
                 Log.e("UpdaterServer", "server still running after stop — update may not take effect")
             }
         }
-        val file = File(filePath)
-        if (file.canRead()) {
-            val serverFile = ServerFile()
-            serverFile.delete()
-            val input = FileInputStream(file)
-            val output = FileOutputStream(serverFile)
-            input.copyTo(output)
-            input.close()
-            output.flush()
-            output.close()
-            if (!serverFile.setExecutable(true))
-                throw IOException("error set server exec permission")
-        }
-        if (TorrService.isLocal()) {
-            TorrService.start()
+        // not the name updateFromNet uses, a download may be running
+        val updateFile = File(App.context.filesDir, "torrserver_local_update")
+        try {
+            file.copyTo(updateFile, overwrite = true)
+            installUpdate(updateFile)
+        } catch (e: IOException) {
+            updateFile.delete()
+            throw e
+        } finally {
+            if (TorrService.isLocal()) {
+                TorrService.start()
+            }
         }
     }
 
@@ -145,9 +150,9 @@ object UpdaterServer {
 
     fun check(): Boolean {
         return try {
-            val body = Net.get(Consts.UPDATE_SERVER_PATH)
-            val gson = Gson()
-            version = gson.fromJson(body, ServVersion::class.java)
+            // GitHub redirects /latest to /tag/<version> of the latest release
+            val releaseUrl = Net.getRedirect("${Consts.SERVER_RELEASES}/latest")
+            version = releaseTag(releaseUrl) ?: throw IOException(App.context.getString(R.string.warn_error_check_ver))
             true
         } catch (e: Exception) {
             error = e.message ?: App.context.getString(R.string.warn_error_check_ver)
@@ -222,8 +227,9 @@ object UpdaterServer {
                 getLocalVersion()
             }
             version?.let {
-                if (it.version != lv.await())
-                    rv = it.version
+                if (it != lv.await()) {
+                    rv = it
+                }
             }
         }
         if (version == null)
@@ -234,16 +240,13 @@ object UpdaterServer {
     private fun getLink(): String {
         if (version == null)
             check()
-        if (version == null)
-            return ""
-        version?.let { ver ->
-            val arch = getArch()
-            if (arch.isEmpty())
-                throw IOException("error get arch")
-            return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) ver.links["linux-$arch"] ?: ""
-            else ver.links["android-$arch"] ?: ""
+        val tag = version ?: return ""
+        val arch = getArch()
+        if (arch.isEmpty()) {
+            throw IOException("error get arch")
         }
-        return ""
+        val platform = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) "linux" else "android"
+        return serverDownloadUrl(tag, platform, arch)
     }
 
     data class ZipIO(val entry: ZipEntry, val output: File)

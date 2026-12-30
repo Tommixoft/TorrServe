@@ -10,8 +10,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.yourok.torrserve.BuildConfig
@@ -28,11 +32,13 @@ import ru.yourok.torrserve.utils.Accessibility
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class TorrService : Service() {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + job)
     private val serviceScope = CoroutineScope(EmptyCoroutineContext)
+    private var watchdog: Job? = null
     private val TAG = "TorrService"
 
     // LAZY: never constructed on the main thread during Service instantiation.
@@ -69,9 +75,11 @@ class TorrService : Service() {
         when (intent.action) {
             ACTION_START -> {
                 startServer(needToMoveToForeground)
+                startWatchdog()
                 return START_STICKY
             }
             ACTION_STOP -> {
+                watchdog?.cancel()
                 stopServer(intent.hasExtra("forceclose"))
                 return START_NOT_STICKY
             }
@@ -109,6 +117,55 @@ class TorrService : Service() {
             }
 
             Utils.updateAtvCards()
+        }
+    }
+
+    // Android can kill the server binary at any time (OOM killer, phantom
+    // process killer). While this service is alive, ping the server and relaunch
+    // it when it's gone or hangs; the next start() resumes after giving up.
+    // Main thread only, so concurrent starts can't leave a second watchdog behind.
+    private fun startWatchdog() {
+        if (watchdog?.isActive == true) {
+            return
+        }
+        watchdog = scope.launch {
+            val policy = WatchdogPolicy()
+            while (isActive) {
+                delay(WATCHDOG_INTERVAL)
+                if (!isLocal() || !serverFile.exists() || Api.echo().isNotEmpty()) {
+                    policy.onAnswer()
+                    continue
+                }
+                when (policy.onSilence(serverFile.isRunning())) {
+                    WatchdogAction.WAIT -> {}
+                    WatchdogAction.RELAUNCH -> relaunchServer()
+                    WatchdogAction.GIVE_UP -> {
+                        Log.e(TAG, "Watchdog: server doesn't come back, giving up")
+                        return@launch
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun relaunchServer() {
+        // the pings also fail when the server is being stopped on purpose, and
+        // by now a new start may already have launched another one
+        currentCoroutineContext().ensureActive()
+        Log.w(TAG, "Watchdog: server not responding, restarting")
+        serverFile.stop()
+        // run() does nothing while the killed process is still listed
+        withTimeoutOrNull(2000.milliseconds) {
+            while (serverFile.isRunning()) {
+                delay(100.milliseconds)
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        try {
+            serverFile.run()
+        } catch (e: Exception) {
+            // no shell can be started, e.g. when memory is short
+            Log.w(TAG, "Watchdog: restart failed: ${e.message}")
         }
     }
 
@@ -157,6 +214,7 @@ class TorrService : Service() {
         const val ACTION_START = "ru.yourok.torrserve.server.action_start"
         const val ACTION_STOP = "ru.yourok.torrserve.server.action_stop"
         const val NEED_FOREGROUND_KEY = "need_foreground"
+        private val WATCHDOG_INTERVAL = 15.seconds
 
         fun start() {
             val context = App.context

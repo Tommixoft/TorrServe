@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -293,7 +294,7 @@ class ServerSettingsFragment : TSFragment() {
                     DhtConnectionLimit = findViewById<TextInputEditText>(R.id.etConnectionsDhtLimit)?.text?.toString()?.toInt() ?: 500,
                     PeersListenPort = findViewById<TextInputEditText>(R.id.etPeersListenPort)?.text?.toString()?.toInt() ?: 0,
                     EnableProxy = findViewById<SwitchMaterial>(R.id.cbEnableProxy)?.isChecked ?: false, // def false
-                    ProxyHosts = findViewById<TextInputEditText>(R.id.etProxyHosts)?.text?.toString()?.split("\n")?.map { it.trim() } ?: listOf(),
+                    ProxyHosts = findViewById<TextInputEditText>(R.id.etProxyHosts)?.text?.toString()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOf(),
                     // FS (MatriX.137)
                     ShowFSActiveTorr = findViewById<SwitchMaterial>(R.id.cbShowActiveTorrsInFS)?.isChecked ?: true, // def true
                     // Bonjour (MatriX.141)
@@ -306,22 +307,16 @@ class ServerSettingsFragment : TSFragment() {
                 )
                 btsets?.let { sets ->
                     withContext(Dispatchers.IO) {
-                        saveSettings(sets)
+                        Api.setSettings(sets)
                         App.toast(R.string.done_sending_settings)
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e // the screen was closed while the server was still saving
         } catch (e: Exception) {
             e.printStackTrace()
             App.toast(R.string.error_sending_settings)
-        }
-    }
-
-    private fun saveSettings(sets: BTSets) {
-        try {
-            Api.setSettings(sets)
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 

@@ -45,8 +45,6 @@ import ru.yourok.torrserve.ui.fragments.main.servfinder.ServerFinderFragment
 import ru.yourok.torrserve.ui.fragments.main.servsets.ServerSettingsFragment
 import ru.yourok.torrserve.ui.fragments.main.settings.SettingsFragment
 import ru.yourok.torrserve.ui.fragments.main.torrents.TorrentsFragment
-import ru.yourok.torrserve.ui.fragments.main.update.apk.ApkUpdateFragment
-import ru.yourok.torrserve.ui.fragments.main.update.apk.UpdaterApk
 import ru.yourok.torrserve.ui.fragments.main.update.server.ServerUpdateFragment
 import ru.yourok.torrserve.ui.fragments.main.update.server.UpdaterServer
 import ru.yourok.torrserve.utils.CImageSpan
@@ -297,12 +295,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkUpdate() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            if (UpdaterApk.check())
-                withContext(Dispatchers.Main) {
-                    App.toast(R.string.found_new_app_update, true)
-                }
-        }
         lifecycleScope.launch(Dispatchers.IO) {
             UpdaterServer.check()
         }
@@ -613,16 +605,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<FrameLayout>(R.id.btnUpdate)?.setOnClickListener {
-            lifecycleScope.launch(Dispatchers.IO) {
-                if (UpdaterApk.check())
-                    withContext(Dispatchers.Main) {
-                        ApkUpdateFragment().show(this@MainActivity, R.id.container, true)
-                    }
-                else
-                    withContext(Dispatchers.Main) {
-                        ServerUpdateFragment().show(this@MainActivity, R.id.container, true)
-                    }
-            }
+            ServerUpdateFragment().show(this@MainActivity, R.id.container, true)
             closeMenu()
         }
 

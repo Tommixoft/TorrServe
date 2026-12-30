@@ -33,7 +33,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.R
 import ru.yourok.torrserve.ad.ADManager
@@ -48,8 +47,6 @@ import ru.yourok.torrserve.ui.activities.play.players.Players
 import ru.yourok.torrserve.ui.fragments.LogFragment
 import ru.yourok.torrserve.ui.fragments.main.servfinder.ServerFinderFragment
 import ru.yourok.torrserve.ui.fragments.main.servsets.ServerSettingsFragment
-import ru.yourok.torrserve.ui.fragments.main.update.apk.ApkUpdateFragment
-import ru.yourok.torrserve.ui.fragments.main.update.apk.UpdaterApk
 import ru.yourok.torrserve.ui.fragments.speedtest.SpeedTest
 import ru.yourok.torrserve.utils.Accessibility
 import ru.yourok.torrserve.utils.Format.dp2px
@@ -241,20 +238,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         findPreference<Preference>("version")?.apply {
             this.summary = BuildConfig.VERSION_NAME
-            setOnPreferenceClickListener {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    if (UpdaterApk.check())
-                        withContext(Dispatchers.Main) {
-                            ApkUpdateFragment().show(requireActivity(), R.id.container, true)
-                        }
-                    else {
-                        withContext(Dispatchers.Main) {
-                            App.toast(R.string.not_found_new_app_update, true)
-                        }
-                    }
-                }
-                true
-            }
             // Set up long click by finding the preference's view
             setOnPreferenceChangeListener { _, _ -> false } // Needed to make sure the view is created
             // Long click action

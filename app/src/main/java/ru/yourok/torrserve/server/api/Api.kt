@@ -6,7 +6,6 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.server.models.ffp.FFPModel
 import ru.yourok.torrserve.server.models.torrent.Torrent
@@ -174,24 +173,9 @@ object Api {
         return Net.postAuth(url, json)
     }
 
-    suspend fun getMatrixVersionInt(): Int {
-        return try {
-            var verStr: String
-            withContext(Dispatchers.IO) {
-                verStr = echo()
-            }
-            val isMatrix = verStr.contains("MatriX", true)
-            val numbers = Regex("[0-9]+").findAll(verStr)
-                .map(MatchResult::value)
-                .toList()
-            val verMajor = numbers.firstOrNull()?.toIntOrNull() ?: 0
-            //val verMinor = numbers.getOrNull(1)?.toIntOrNull() ?: 0
-            //Log.i("getMatrixVersionInt", "$verMajor")
-            return if (isMatrix) verMajor else 0
-        } catch (e: Exception) {
-            0
-        }
-    }
+    // Every server counts as the newest MatriX: its settings and categories are
+    // shown whatever version it reports, also while it isn't answering.
+    fun getMatrixVersionInt(): Int = Int.MAX_VALUE
 
     suspend fun haveCategories(): Boolean {
         var vi = 0

@@ -30,6 +30,7 @@ import ru.yourok.torrserve.ui.fragments.main.update.server.UpdaterServer
 import ru.yourok.torrserve.ui.fragments.play.ChooserFragment
 import ru.yourok.torrserve.ui.fragments.play.InfoFragment
 import ru.yourok.torrserve.utils.ThemeUtil
+import java.io.IOException
 import kotlin.concurrent.thread
 
 
@@ -98,10 +99,14 @@ class PlayActivity : AppCompatActivity() {
                     withContext(Dispatchers.Main) {
                         findViewById<TextView>(R.id.info_title)?.setText(R.string.install_server)
                     }
-                    UpdaterServer.updateFromNet {
-                        lifecycleScope.launch(Dispatchers.Main) {
-                            showProgress(it)
+                    try {
+                        UpdaterServer.updateFromNet {
+                            lifecycleScope.launch(Dispatchers.Main) {
+                                showProgress(it)
+                            }
                         }
+                    } catch (e: IOException) {
+                        App.toast(App.context.getString(R.string.warn_error_download_server) + ": " + e.message, true)
                     }
                     if (TorrService.wait(5))
                         withContext(Dispatchers.Main) {
