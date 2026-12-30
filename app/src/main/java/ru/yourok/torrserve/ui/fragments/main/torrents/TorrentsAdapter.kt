@@ -7,6 +7,7 @@ import android.text.Spanned
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.TextView
@@ -121,8 +122,12 @@ class TorrentsAdapter(private val activity: FragmentActivity) : BaseAdapter() {
         return list[p0]
     }
 
+    // The list changes under a selection, so the selection is kept by torrent and not by row.
+    override fun hasStableIds(): Boolean = true
+
     override fun getItemId(p0: Int): Long {
-        return p0.toLong()
+        val hash = list.getOrNull(p0)?.hash ?: return AdapterView.INVALID_ROW_ID
+        return hash.take(16).toULongOrNull(16)?.toLong() ?: hash.hashCode().toLong()
     }
 
     override fun getCount(): Int = list.size

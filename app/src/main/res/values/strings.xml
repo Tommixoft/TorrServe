@@ -6,8 +6,8 @@
     <string name="delete">Delete</string>
     <string name="remove_all">Delete All</string>
     <string name="playlist">Playlist</string>
-    <string name="donate">Donate</string>
     <string name="update">Update</string>
+    <string name="restart_server">Restart Server</string>
     <string name="settings">Settings</string>
     <string name="exit">Exit</string>
 
@@ -163,12 +163,15 @@
     <string name="update_server">Update version</string>
     <string name="warn_error_check_ver">Version check error</string>
     <string name="warn_error_download_server">Server download error</string>
+    <string name="server_update_undone">The new TorrServer did not start, the previous version is back</string>
+    <string name="restarting_server">Restarting TorrServer…</string>
+    <string name="server_login_missing">TorrServer was not started: its login is missing or can\'t be saved. Check \"Server Authorization\" in the settings.</string>
     <string name="warn_no_local_updates">No local updates found</string>
     <string name="need_install_server">Server needs to be installed</string>
     <string name="need_update_server">Server needs to be updated</string>
     <string name="not_support_old_server">Server version 1.1.x is not supported. Update server or use client 1.1.x for it.</string>
     <string name="not_support_local_ip">Don\'t set local device IP as torrserver URL! Use localhost | 127.0.0.1 instead.</string>
-    <string name="not_loaded_exit_hint">The local TorrServer is not running. Try clicking \"Exit\" in the Main Menu and launch the application again, or restart your device. If nothing changes after this, update TorrServer in the \"Update\" section.</string>
+    <string name="not_loaded_exit_hint">The local TorrServer is not running. Try \"Restart Server\" in the Main Menu, or restart your device. If nothing changes after this, update TorrServer in the \"Update\" section.</string>
     <string name="not_loaded_select_hint">Select an available TorrServer from the list, or specify the address of a new one.</string>
     <string name="copy_to_clipboard">Copied to clipboard</string>
     <string name="stat_running">TorrServer is running</string>
@@ -188,6 +191,7 @@
     <string name="error_retrieve_torrent_info">Error retrieve torrent info</string>
     <string name="error_retrieving_settings">Error getting settings</string>
     <string name="error_sending_settings">Error when send settings</string>
+    <string name="error_number">Enter a number</string>
     <string name="error_user_cancel">User stop</string>
     <string name="error_unknown_command">Unknown command</string>
 
@@ -196,11 +200,6 @@
     <string name="permission_deny">Permission Denied</string>
 
     <string name="link">Link</string>
-    <string name="donate_message">TorrServe is free. Please consider donating to support the future development of TorrServe.</string>
-    <string name="boosty_msg">Boosty site</string>
-    <string name="yandex_money_card" translatable="false">5599 0050 6424 4747</string>
-    <string name="tbank" translatable="false">TBank</string>
-    <string name="telegram_msg">Telegram Channel</string>
 
     <!--    Settings    -->
     <string name="app_settings">App Settings</string>
@@ -241,10 +240,6 @@
     <string name="kodi_playlist_title">Kodi playlist support</string>
     <string name="kodi_playlist_sum_on">Kodi 22+ playlist support is enabled</string>
     <string name="kodi_playlist_sum_off">Kodi 22+ playlist support is disabled</string>
-
-    <string name="show_banner_title">Show Banner</string>
-    <string name="show_banner_sum_on">Show banner on load torrent</string>
-    <string name="show_banner_sum_off">Don\'t show banner on load torrent</string>
 
     <string name="show_cover_title">Show Poster</string>
     <string name="show_cover_sum_on">Show torrent poster</string>

@@ -107,6 +107,17 @@ class NTS : Service() {
     companion object {
         const val NOTIFICATION_ID = 1337
         const val CHANNEL_ID = BuildConfig.APPLICATION_ID
+        private const val CHANNEL_NAME = "ru.yourok.torrserve"
+
+        fun createChannel(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW
+                )
+                context.getSystemService(NotificationManager::class.java)!!
+                    .createNotificationChannel(channel)
+            }
+        }
     }
 
     private lateinit var notificationManager: NotificationManager
@@ -116,7 +127,6 @@ class NTS : Service() {
 
     val notificationId = NOTIFICATION_ID
     val channelId = CHANNEL_ID
-    private val channelName = "ru.yourok.torrserve"
     private val lock = Any()
 
     inner class LocalBinder : Binder() {
@@ -183,13 +193,7 @@ class NTS : Service() {
             else
                 PendingIntent.getActivity(this, 0, contentIntent, 0)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    channelId, channelName, NotificationManager.IMPORTANCE_LOW
-                )
-                getSystemService(NotificationManager::class.java)!!
-                    .createNotificationChannel(channel)
-            }
+            createChannel(this)
 
             val accEnabled = Accessibility.isEnabledService(App.context)
             val accessibilityNote = if (accEnabled)

@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -27,21 +26,16 @@ import androidx.preference.PreferenceViewHolder
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.topjohnwu.superuser.Shell
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.R
-import ru.yourok.torrserve.ad.ADManager
 import ru.yourok.torrserve.app.App
 import ru.yourok.torrserve.atv.Utils
 import ru.yourok.torrserve.ext.commitFragment
 import ru.yourok.torrserve.ext.getLastFragment
-import ru.yourok.torrserve.server.local.ServerFile
 import ru.yourok.torrserve.server.local.TorrService
+import ru.yourok.torrserve.settings.Credentials
 import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.ui.activities.play.players.Players
 import ru.yourok.torrserve.ui.fragments.LogFragment
@@ -102,12 +96,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.preferences, rootKey)
         val ps = findPreference<PreferenceScreen>("prefs")
-
-        val bannerPref = findPreference<Preference>("show_banner")
-        lifecycleScope.launch(Dispatchers.IO) {
-            if (ADManager.expired())
-                bannerPref?.let { ps?.removePreference(it) }
-        }
 
         findPreference<Preference>("host")?.apply {
             setOnPreferenceClickListener {
@@ -258,19 +246,33 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
         }
 
+        val localAuthPref = findPreference<SwitchPreferenceCompat>("local_auth")
+        localAuthPref?.apply {
+            setOnPreferenceChangeListener { _, newValue ->
+                // with a remote server selected the login on this screen isn't the local one
+                if (newValue == true && TorrService.isLocal() && !hasLogin(Settings.getServerAuth())) {
+                    App.toast(R.string.host_authorization_desc, true)
+                    return@setOnPreferenceChangeListener false
+                }
+                if (TorrService.isLocal()) {
+                    TorrService.restart()
+                }
+                true
+            }
+        }
+
         findPreference<EditTextPreference>("server_auth")?.apply {
             setOnPreferenceChangeListener { _, newValue ->
-                if (BuildConfig.DEBUG) Log.d("*****", "OnPreferenceChange(\"server_auth\"), new value \"$newValue\"")
-                if (TorrService.isLocal()) {
-                    runBlocking {
-                        val sfl = ServerFile()
-                        val std: Deferred<Unit> = async(Dispatchers.Default) {
-                            sfl.stop()
-                        }
-                        std.await()
-                        delay(1000)
-                        sfl.run(newValue as String)
+                val auth = (newValue as String).trim()
+                if (auth.isNotEmpty() && !hasLogin(auth)) {
+                    App.toast(R.string.host_authorization_desc, true)
+                    return@setOnPreferenceChangeListener false
+                }
+                if (TorrService.isLocal() && Settings.useLocalAuth()) {
+                    if (auth.isEmpty()) {
+                        localAuthPref?.isChecked = false
                     }
+                    TorrService.restart()
                 }
                 true
             }
@@ -358,6 +360,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 findPreference<SwitchPreferenceCompat>("boot_start")?.isChecked = true
         }
     }
+
+    private fun hasLogin(auth: String): Boolean = Credentials.parse(auth) != null
 
     fun showPowerRequest(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

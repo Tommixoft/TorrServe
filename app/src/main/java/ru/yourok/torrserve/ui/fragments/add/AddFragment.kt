@@ -72,16 +72,11 @@ class AddFragment : TSFragment() {
                 val poster = view.findViewById<TextInputEditText>(R.id.etPoster)?.text?.toString() ?: ""
                 val category = view.findViewById<TextInputEditText>(R.id.etCategory)?.text?.toString() ?: ""
 
-                if (link.isNotBlank())
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        try {
-                            addTorrent("", link, title, poster, category, "", true)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            App.toast(e.message ?: getString(R.string.error_retrieve_data))
-                        }
-                    }
-                popBackStackFragment()
+                if (link.isNotBlank()) {
+                    addAndClose(link, title, poster, category)
+                } else {
+                    popBackStackFragment()
+                }
             }
             findViewById<Button>(R.id.btnCancel)?.setOnClickListener {
                 popBackStackFragment()
@@ -137,25 +132,30 @@ class AddFragment : TSFragment() {
                 addItemDecoration(DividerItemDecoration(context, LinearLayout.VERTICAL))
             }
             torrsAdapter.onClick = {
-                lifecycleScope.launch(Dispatchers.IO) {
-                    showProgress() // a .torrent link goes through the indexer and can take a while
-                    try {
-                        val category = it.Categories.normalize()
-                        val torrent = addTorrent("", it.Magnet.ifBlank { it.Link }, it.Title, "", category, "", true)
-                        // on failure stay on the results, so another one can be picked
-                        torrent?.let {
-                            App.toast("${App.context.getString(R.string.stat_string_added)}: ${it.title}", true)
-                            if (isAdded) popBackStackFragment() // the user may have left during a slow .torrent fetch
-                        } ?: App.toast(R.string.error_add_torrent)
-                    } catch (e: Exception) {
-                        App.toast(e.message ?: App.context.getString(R.string.error_add_torrent))
-                    }
-                    hideProgress()
-                }
+                addAndClose(it.Magnet.ifBlank { it.Link }, it.Title, "", it.Categories.normalize())
             }
             torrsAdapter.onLongClick = { showInfo(it, view.context) }
             // SORT
             setupSortFab()
+        }
+    }
+
+    // on failure the screen stays, so the link can be corrected or another result picked
+    private fun addAndClose(link: String, title: String, poster: String, category: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            showProgress() // a .torrent link goes through the indexer and can take a while
+            try {
+                val torrent = addTorrent("", link, title, poster, category, "", true)
+                torrent?.let {
+                    App.toast("${App.context.getString(R.string.stat_string_added)}: ${it.title}", true)
+                    if (isAdded) { // the user may have left during a slow .torrent fetch
+                        popBackStackFragment()
+                    }
+                } ?: App.toast(R.string.error_add_torrent)
+            } catch (e: Exception) {
+                App.toast(e.message ?: App.context.getString(R.string.error_add_torrent))
+            }
+            hideProgress()
         }
     }
 

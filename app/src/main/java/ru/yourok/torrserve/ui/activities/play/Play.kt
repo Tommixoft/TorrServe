@@ -46,6 +46,7 @@ object Play {
             } catch (e: Exception) {
                 e.message?.let { App.toast(it, true) }
                 delay(App.LONG_TOAST_DURATION.toLong())
+                finish()
                 return@launch
             }
 
@@ -56,8 +57,8 @@ object Play {
             }
             val files = TorrentHelper.getPlayableFiles(torrent)
 
-            if (intent.hasExtra("FileTemplate") && torrentFileIndex == -1) // For lostfilm app
-                torrentFileIndex = SerialFilter.filter(intent, files)
+            if (intent.hasExtra("FileTemplate") && torrentFileId == -1) // For lostfilm app
+                torrentFileId = SerialFilter.filter(intent, files)
 
             lifecycleScope.launch {
                 when {
@@ -66,22 +67,22 @@ object Play {
                     }
 
                     files.size == 1 -> {
-                        torrentFileIndex = 0
+                        torrentFileId = files.first().id
                         lifecycleScope.launch {
                             streamTorrent(torrent, files.first().id)
                         }
                     }
 
-                    torrentFileIndex > 0 -> {
+                    torrentFileId > 0 -> {
                         lifecycleScope.launch {
-                            streamTorrent(torrent, torrentFileIndex)
+                            streamTorrent(torrent, torrentFileId)
                         }
                     }
 
                     else -> {
                         hideProgress()
                         TorrentFilesFragment().showTorrent(this@play, torrent, viewed) { file ->
-                            torrentFileIndex = TorrentHelper.findIndex(torrent, file)
+                            torrentFileId = file.id
                             lifecycleScope.launch {
                                 streamTorrent(torrent, file.id)
                             }
@@ -135,7 +136,6 @@ object Play {
             }
         }
 
-        ad?.waitAd()
         val callback = playbackCallback(intent)
         var playerIntent: Intent? = null
         try {

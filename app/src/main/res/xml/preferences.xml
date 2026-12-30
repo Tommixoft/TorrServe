@@ -80,13 +80,6 @@
 
     <SwitchPreferenceCompat
         android:defaultValue="true"
-        android:summaryOff="@string/show_banner_sum_off"
-        android:summaryOn="@string/show_banner_sum_on"
-        app:key="show_banner"
-        app:title="@string/show_banner_title" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
         android:summaryOff="@string/show_cover_sum_off"
         android:summaryOn="@string/show_cover_sum_on"
         app:key="show_cover"

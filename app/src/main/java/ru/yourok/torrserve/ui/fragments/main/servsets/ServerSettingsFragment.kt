@@ -152,9 +152,11 @@ class ServerSettingsFragment : TSFragment() {
         vi.findViewById<Button>(R.id.btnApply)?.setOnClickListener {
             lifecycleScope.launch(Dispatchers.IO) {
                 showProgress()
-                saveSettings()
+                val isSaved = saveSettings()
                 hideProgress()
-                popBackStackFragment()
+                if (isSaved) {
+                    popBackStackFragment()
+                }
             }
         }
 
@@ -173,13 +175,13 @@ class ServerSettingsFragment : TSFragment() {
                         withContext(Dispatchers.Main) {
                             App.toast(R.string.default_sets_applied)
                         }
+                        popBackStackFragment()
                     } catch (_: Exception) {
                         withContext(Dispatchers.Main) {
                             //e.message?.let { msg -> App.Toast(msg) }
                             App.toast(R.string.error_sending_settings)
                         }
                     }
-                    popBackStackFragment()
                 }
             }
         }
@@ -259,23 +261,38 @@ class ServerSettingsFragment : TSFragment() {
         }
     }
 
-    private suspend fun saveSettings() = withContext(Dispatchers.Main) {
+    /** Marks the field when it doesn't hold a number: the server has no setting for "empty". */
+    private fun View.readNumber(id: Int, default: Int): Int {
+        val field = findViewById<TextInputEditText>(id) ?: return default
+        return field.text.toString().toIntOrNull() ?: run {
+            field.error = getString(R.string.error_number)
+            field.requestFocus()
+            throw NumberFormatException(getString(R.string.error_number))
+        }
+    }
+
+    /** Returns false when the settings didn't reach the server. */
+    private suspend fun saveSettings(): Boolean = withContext(Dispatchers.Main) {
+        if (btsets == null) { // never loaded, the fields are empty
+            App.toast(R.string.error_retrieving_settings)
+            return@withContext false
+        }
         try {
             view?.apply {
                 val rtmode = findViewById<AutoCompleteTextView>(R.id.actvRetracker)?.text
                 val values = resources.getStringArray(R.array.retracker_mode)
                 val rtIndex = values.indices.find { values[it] == rtmode.toString() } // values.indexOf(rtmode.toString())
                 btsets = BTSets(
-                    CacheSize = (findViewById<TextInputEditText>(R.id.etCacheSize)?.text?.toString()?.toLong() ?: 96L) * 1024 * 1024,
+                    CacheSize = readNumber(R.id.etCacheSize, 96) * 1024L * 1024L,
                     PreloadBuffer = findViewById<SwitchMaterial>(R.id.cbPreloadBuffer)?.isChecked ?: false,
-                    ReaderReadAHead = findViewById<TextInputEditText>(R.id.etPreloadTorrent)?.text?.toString()?.toInt() ?: 95,
-                    PreloadCache = findViewById<TextInputEditText>(R.id.etPreloadCache)?.text?.toString()?.toInt() ?: 0,
+                    ReaderReadAHead = readNumber(R.id.etPreloadTorrent, 95),
+                    PreloadCache = readNumber(R.id.etPreloadCache, 0),
                     UseDisk = findViewById<SwitchMaterial>(R.id.cbSaveOnDisk)?.isChecked ?: false,
                     RemoveCacheOnDrop = findViewById<SwitchMaterial>(R.id.cbRemoveCacheOnDrop)?.isChecked ?: false,
                     TorrentsSavePath = btsets?.TorrentsSavePath ?: "",
                     ForceEncrypt = findViewById<SwitchMaterial>(R.id.cbForceEncrypt)?.isChecked ?: false,
                     RetrackersMode = rtIndex ?: 1,
-                    TorrentDisconnectTimeout = findViewById<TextInputEditText>(R.id.etDisconnectTimeout)?.text?.toString()?.toInt() ?: 30,
+                    TorrentDisconnectTimeout = readNumber(R.id.etDisconnectTimeout, 30),
                     EnableDebug = findViewById<SwitchMaterial>(R.id.cbEnableDebug)?.isChecked ?: false,
                     ResponsiveMode = findViewById<SwitchMaterial>(R.id.cbResponsiveMode)?.isChecked ?: false,
                     EnableDLNA = findViewById<SwitchMaterial>(R.id.cbEnableDLNA)?.isChecked ?: false,
@@ -288,11 +305,11 @@ class ServerSettingsFragment : TSFragment() {
                     DisableDHT = findViewById<SwitchMaterial>(R.id.cbDisableDHT)?.isChecked != true,
                     DisablePEX = findViewById<SwitchMaterial>(R.id.cbDisablePEX)?.isChecked != true,
                     DisableUpload = findViewById<SwitchMaterial>(R.id.cbDisableUpload)?.isChecked != true,
-                    DownloadRateLimit = findViewById<TextInputEditText>(R.id.etDownloadRateLimit)?.text?.toString()?.toInt() ?: 0,
-                    UploadRateLimit = findViewById<TextInputEditText>(R.id.etUploadRateLimit)?.text?.toString()?.toInt() ?: 0,
-                    ConnectionsLimit = findViewById<TextInputEditText>(R.id.etConnectionsLimit)?.text?.toString()?.toInt() ?: 23,
-                    DhtConnectionLimit = findViewById<TextInputEditText>(R.id.etConnectionsDhtLimit)?.text?.toString()?.toInt() ?: 500,
-                    PeersListenPort = findViewById<TextInputEditText>(R.id.etPeersListenPort)?.text?.toString()?.toInt() ?: 0,
+                    DownloadRateLimit = readNumber(R.id.etDownloadRateLimit, 0),
+                    UploadRateLimit = readNumber(R.id.etUploadRateLimit, 0),
+                    ConnectionsLimit = readNumber(R.id.etConnectionsLimit, 23),
+                    DhtConnectionLimit = readNumber(R.id.etConnectionsDhtLimit, 500),
+                    PeersListenPort = readNumber(R.id.etPeersListenPort, 0),
                     EnableProxy = findViewById<SwitchMaterial>(R.id.cbEnableProxy)?.isChecked ?: false, // def false
                     ProxyHosts = findViewById<TextInputEditText>(R.id.etProxyHosts)?.text?.toString()?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOf(),
                     // FS (MatriX.137)
@@ -312,11 +329,16 @@ class ServerSettingsFragment : TSFragment() {
                     }
                 }
             }
+            true
         } catch (e: CancellationException) {
             throw e // the screen was closed while the server was still saving
+        } catch (_: NumberFormatException) {
+            App.toast(R.string.error_number)
+            false
         } catch (e: Exception) {
             e.printStackTrace()
             App.toast(R.string.error_sending_settings)
+            false
         }
     }
 

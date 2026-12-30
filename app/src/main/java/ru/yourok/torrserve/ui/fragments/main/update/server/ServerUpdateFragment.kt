@@ -68,6 +68,7 @@ class ServerUpdateFragment : TSFragment() {
                 TorrService.stop()
                 ServerFile().stop()
                 ServerFile().delete()
+                ServerFile().replacement.forgetPrevious()
                 updateUI()
                 hideProgress()
             }

@@ -1,6 +1,8 @@
 package ru.yourok.torrserve.utils
 
 import org.conscrypt.Conscrypt
+import ru.yourok.torrserve.R
+import ru.yourok.torrserve.app.App
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
@@ -17,8 +19,8 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * SSL factory that accepts every certificate and every hostname.
- * WARNING: disables all TLS security. Use only for debugging / self-signed servers.
+ * SSL factory that accepts every certificate, for the user's own servers, which are often self-signed.
+ * WARNING: disables all TLS security. For anything else use [verified].
  */
 class TlsSocketFactory : SSLSocketFactory {
     private val enabledProtocols: Array<String>
@@ -26,12 +28,12 @@ class TlsSocketFactory : SSLSocketFactory {
 
     constructor(enabledProtocols: Array<String>) {
         this.enabledProtocols = enabledProtocols
-        this.delegate = socketFactory
+        this.delegate = socketFactory(TRUST_ALL)
     }
 
     constructor() {
         this.enabledProtocols = TLS_RESTRICTED
-        this.delegate = socketFactory
+        this.delegate = socketFactory(TRUST_ALL)
     }
 
     constructor(base: SSLSocketFactory) {
@@ -84,20 +86,27 @@ class TlsSocketFactory : SSLSocketFactory {
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
         }
 
-        @get:Throws(NoSuchAlgorithmException::class, KeyManagementException::class)
-        private val socketFactory: SSLSocketFactory
-            get() {
-                if (conscrypt == null) {
-                    conscrypt = Conscrypt.newProvider()
-                    Security.insertProviderAt(conscrypt, 1)
-                }
-                val context = SSLContext.getInstance("TLS", conscrypt)
-                context.init(
-                    null,
-                    arrayOf<TrustManager>(TRUST_ALL),
-                    SecureRandom()
-                )
-                return context.socketFactory
+        /** Accepts only trusted certificates. Old systems lack the root certificates GitHub uses, so the app brings them. */
+        fun verified(): TlsSocketFactory {
+            val trustManager = App.context.resources.openRawResource(R.raw.download_roots).use {
+                FallbackTrustManager.systemPlus(it)
             }
+            return TlsSocketFactory(socketFactory(trustManager))
+        }
+
+        @Throws(NoSuchAlgorithmException::class, KeyManagementException::class)
+        private fun socketFactory(trustManager: X509TrustManager): SSLSocketFactory {
+            if (conscrypt == null) {
+                conscrypt = Conscrypt.newProvider()
+                Security.insertProviderAt(conscrypt, 1)
+            }
+            val context = SSLContext.getInstance("TLS", conscrypt)
+            context.init(
+                null,
+                arrayOf<TrustManager>(trustManager),
+                SecureRandom()
+            )
+            return context.socketFactory
+        }
     }
 }

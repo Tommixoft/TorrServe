@@ -32,7 +32,7 @@ fun PlayActivity.readArgs() {
                 "poster" -> torrentPoster = this.getString(key) ?: ""
                 "category" -> torrentCategory = this.getString(key) ?: ""
                 "data" -> torrentData = this.getString(key) ?: ""
-                "fileindex" -> torrentFileIndex = this.getInt(key, -1)
+                "fileindex" -> torrentFileId = this.getInt(key, -1)
                 "save" -> torrentSave = this.getBoolean(key)
             }
         }
@@ -58,16 +58,23 @@ fun PlayActivity.error(err: ReturnError) {
 }
 
 fun PlayActivity.addAndExit() {
+    val hash = torrentHash
+    torrentHash = "" // or closing the activity drops the torrent
     lifecycleScope.launch(Dispatchers.IO) {
-        try {
-            addTorrent(torrentHash, torrentLink, torrentTitle, torrentPoster, torrentCategory, torrentData, true)
+        showProgress()
+        val torrent = try {
+            addTorrent(hash, torrentLink, torrentTitle, torrentPoster, torrentCategory, torrentData, true)
         } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+        if (torrent == null) {
+            hideProgress()
             error(ErrLoadTorrent)
-            return@launch
+        } else {
+            finish()
         }
     }
-    torrentHash = ""
-    finish()
 }
 
 fun addTorrent(torrentHash: String, torrentLink: String, torrentTitle: String, torrentPoster: String, torrentCategory: String, torrentData: String, torrentSave: Boolean): Torrent? {

@@ -6,8 +6,8 @@
     <string name="delete">删除</string>
     <string name="remove_all">全部删除</string>
     <string name="playlist">播放列表</string>
-    <string name="donate">捐赠</string>
     <string name="update">更新</string>
+    <string name="restart_server">重启服务器</string>
     <string name="settings">设置</string>
     <string name="exit">退出</string>
 
@@ -166,12 +166,15 @@
     <string name="update_server">更新版本</string>
     <string name="warn_error_check_ver">版本检查错误</string>
     <string name="warn_error_download_server">服务器下载错误</string>
+    <string name="server_update_undone">新的 TorrServer 未能启动,已恢复之前的版本</string>
+    <string name="restarting_server">正在重启 TorrServer…</string>
+    <string name="server_login_missing">TorrServer 未启动:缺少用户名和密码,或无法保存。请检查设置中的“服务器授权”。</string>
     <string name="warn_no_local_updates">未找到本地更新</string>
     <string name="need_install_server">需要安装服务器</string>
     <string name="need_update_server">需要更新服务器</string>
     <string name="not_support_old_server">不支持 1.1.x 版本的服务器。请更新服务器或使用 1.1.x 版本的客户端。</string>
     <string name="not_support_local_ip">请不要将本地设备 IP 设置为 torrserver URL! 请使用 localhost | 127.0.0.1 代替。</string>
-    <string name="not_loaded_exit_hint">本地 TorrServer 未运行。尝试在主菜单中点击“退出”并再次启动应用程序,或重启设备。如果这样做后情况没有改变,请在“更新”部分中更新 TorrServer。</string>
+    <string name="not_loaded_exit_hint">本地 TorrServer 未运行。尝试在主菜单中点击“重启服务器”,或重启设备。如果这样做后情况没有改变,请在“更新”部分中更新 TorrServer。</string>
     <string name="not_loaded_select_hint">从列表中选择一个可用的 TorrServer,或指定一个新的地址。</string>
     <string name="copy_to_clipboard">已复制到剪贴板</string>
     <string name="stat_running">服务正在运行</string>
@@ -191,6 +194,7 @@
     <string name="error_retrieve_torrent_info">获取种子信息时出错</string>
     <string name="error_retrieving_settings">获取设置时出错</string>
     <string name="error_sending_settings">发送设置时出错</string>
+    <string name="error_number">请输入数字</string>
     <string name="error_user_cancel">用户停止</string>
     <string name="error_unknown_command">未知命令</string>
 
@@ -199,10 +203,6 @@
     <string name="permission_deny">权限被拒绝</string>
 
     <string name="link">链接</string>
-    <string name="donate_message">TorrServe 是免费的。请考虑捐赠以支持 TorrServe 的未来开发。</string>
-    <string name="boosty_msg">Boosty 网站</string>
-    <string name="yandex_money_card" translatable="false">5599 0050 6424 4747</string>
-    <string name="telegram_msg">Telegram 频道</string>
 
     <!--    设置    -->
     <string name="app_settings">应用设置</string>
@@ -239,11 +239,6 @@
     <string name="webdav_start_sum_off">启动服务器：WebDAV 已禁用</string>
 
     <string name="choose_player_title">选择播放器</string>
-
-    <string name="show_banner_title">显示横幅</string>
-
-    <string name="show_banner_sum_on">加载种子时显示横幅</string>
-    <string name="show_banner_sum_off">加载种子时不显示横幅</string>
 
     <string name="show_cover_title">显示海报</string>
     <string name="show_cover_sum_on">显示种子海报</string>

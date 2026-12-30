@@ -13,6 +13,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.widget.AbsListView
 import android.widget.AbsListView.MultiChoiceModeListener
+import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -118,14 +119,8 @@ class TorrentsActionBar(private val listView: AbsListView) : MultiChoiceModeList
             }
 
             R.id.itemRemoveTorrent -> {
-                thread {
-                    selected.forEach {
-                        try {
-                            Api.remTorrent(it.hash)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
+                if (selected.isNotEmpty()) {
+                    confirmRemoval(selected)
                 }
             }
 
@@ -159,19 +154,32 @@ class TorrentsActionBar(private val listView: AbsListView) : MultiChoiceModeList
     override fun onDestroyActionMode(actionMode: ActionMode?) {
     }
 
-    private val selectedItems: List<Torrent>
-        get() {
-            val selectedFiles: MutableList<Torrent> = ArrayList()
-            val sparseBooleanArray = listView.checkedItemPositions
-            for (i in 0 until sparseBooleanArray.size()) {
-                if (sparseBooleanArray.valueAt(i)) {
-                    val selectedItem = listView.getItemAtPosition(sparseBooleanArray.keyAt(i)) as Torrent?
-                    if (selectedItem != null) {
-                        selectedFiles.add(selectedItem)
+    private fun confirmRemoval(torrents: List<Torrent>) {
+        AlertDialog.Builder(listView.context)
+            .setTitle(R.string.delete)
+            .setMessage(torrents.joinToString("\n") { it.title.orEmpty().ifBlank { it.name.orEmpty().ifBlank { it.hash } } })
+            .setPositiveButton(R.string.yes) { _, _ ->
+                thread {
+                    torrents.forEach {
+                        try {
+                            Api.remTorrent(it.hash)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
                     }
                 }
             }
-            return selectedFiles
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private val selectedItems: List<Torrent>
+        get() {
+            val ids = listView.checkedItemIds.toSet()
+            val adapter = listView.adapter
+            return (0 until adapter.count)
+                .filter { adapter.getItemId(it) in ids }
+                .mapNotNull { adapter.getItem(it) as Torrent? }
         }
 
 }

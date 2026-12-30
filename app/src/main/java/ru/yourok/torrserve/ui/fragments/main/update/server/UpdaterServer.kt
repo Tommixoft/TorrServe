@@ -1,7 +1,6 @@
 package ru.yourok.torrserve.ui.fragments.main.update.server
 
 import android.os.Build
-import android.util.Log
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.*
 import ru.yourok.torrserve.R
@@ -19,6 +18,7 @@ import java.util.zip.ZipFile
 import androidx.core.net.toUri
 
 object UpdaterServer {
+    @Volatile
     private var version: String? = null
     private var error: String = ""
     private val serverFile = ServerFile()
@@ -42,80 +42,61 @@ object UpdaterServer {
 
     fun updateFromNet(onProgress: ((prc: Int) -> Unit)?) {
         val url = getLink()
-        if (url.isNotBlank()) {
-            val http = Http(url.toUri())
-            http.connect()
-            if (TorrService.isLocal() && Api.echo().isNotEmpty()) {
-//                if (Accessibility.isEnabledService(App.context))
-//                    Accessibility.enableService(App.context, false)
-                // Api.shutdown()
-                TorrService.stop()
-                ServerFile().stop()
-                if (ServerFile().isRunning()) {
-                    Log.e("UpdaterServer", "server still running after stop — update may not take effect")
-                }
-            }
-            http.getInputStream().also { content ->
-                content ?: throw IOException("error connect server, url: $url")
+        val updateFile = File(App.context.filesDir, "torrserver_update")
+        try {
+            if (url.isNotBlank()) {
+                val http = Http(url.toUri())
+                http.connect()
+                http.getInputStream().also { content ->
+                    content ?: throw IOException("error connect server, url: $url")
 
-                val updateFile = File(App.context.filesDir, "torrserver_update")
-                val contentLength = http.getSize()
+                    val contentLength = http.getSize()
 
-                FileOutputStream(updateFile).use { fileOut ->
-                    if (onProgress == null)
-                        content.copyTo(fileOut)
-                    else {
-                        val buffer = ByteArray(65535)
-                        val length = contentLength + 1
-                        var offset: Long = 0
-                        while (true) {
-                            val readed = content.read(buffer)
-                            offset += readed
-                            val prc = (offset * 100 / length).toInt()
-                            onProgress(prc)
-                            if (readed <= 0) break
-                            fileOut.write(buffer, 0, readed)
+                    FileOutputStream(updateFile).use { fileOut ->
+                        if (onProgress == null) {
+                            content.copyTo(fileOut)
+                        } else {
+                            val buffer = ByteArray(65535)
+                            val length = contentLength + 1
+                            var offset: Long = 0
+                            while (true) {
+                                val readed = content.read(buffer)
+                                offset += readed
+                                val prc = (offset * 100 / length).toInt()
+                                onProgress(prc)
+                                if (readed <= 0) {
+                                    break
+                                }
+                                fileOut.write(buffer, 0, readed)
+                            }
                         }
-                        fileOut.flush()
                     }
-                    fileOut.flush()
-                    fileOut.close()
-                    installUpdate(updateFile)
                 }
+                installUpdate(updateFile)
             }
-        }
-        if (TorrService.isLocal()) {
-            TorrService.start()
+        } catch (e: IOException) {
+            updateFile.delete()
+            throw e
+        } finally {
+            if (TorrService.isLocal()) {
+                TorrService.start()
+            }
         }
     }
 
     private fun installUpdate(updateFile: File) {
-        // the watchdog may have relaunched the old server in the meantime
-        serverFile.stop()
-        if (!updateFile.renameTo(serverFile)) {
-            updateFile.delete()
-            throw IOException("error write torrserver update")
+        // the old server runs until here, so a failed download doesn't leave the device without one
+        if (!serverFile.shutdown()) {
+            // its answers would pass for the ones of the new server
+            throw IOException("the running torrserver can't be stopped")
         }
-        if (!serverFile.setExecutable(true)) {
-            serverFile.delete()
-            throw IOException("error set exec permission")
-        }
+        serverFile.replacement.install(updateFile)
     }
 
     fun updateFromFile(filePath: String) {
         val file = File(filePath)
         if (!file.canRead()) {
             throw IOException("can't read $filePath")
-        }
-        if (TorrService.isLocal() && Api.echo().isNotEmpty()) {
-//            if (Accessibility.isEnabledService(App.context))
-//                Accessibility.enableService(App.context, false)
-            //Api.shutdown()
-            TorrService.stop()
-            ServerFile().stop()
-            if (ServerFile().isRunning()) {
-                Log.e("UpdaterServer", "server still running after stop — update may not take effect")
-            }
         }
         // not the name updateFromNet uses, a download may be running
         val updateFile = File(App.context.filesDir, "torrserver_local_update")
@@ -160,6 +141,10 @@ object UpdaterServer {
             false
         }
     }
+
+    /** The latest release found by [check], when it is newer than the [installed] local server. */
+    fun getNewVersion(installed: String): String? =
+        version?.takeIf { TorrService.isLocal() && isNewerVersion(it, installed) }
 
     @RequiresApi(Build.VERSION_CODES.KITKAT)
     fun downloadFFProbe(onProgress: ((prc: Int) -> Unit)?) {

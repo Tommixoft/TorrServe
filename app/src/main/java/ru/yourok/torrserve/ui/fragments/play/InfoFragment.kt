@@ -27,7 +27,6 @@ import kotlinx.coroutines.withContext
 import ru.yourok.torrserve.R
 import ru.yourok.torrserve.ext.append
 import ru.yourok.torrserve.server.local.TorrService
-import ru.yourok.torrserve.server.models.torrent.FileStat
 import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.ui.activities.play.PlayActivity
 import ru.yourok.torrserve.ui.fragments.TSFragment
@@ -65,7 +64,7 @@ open class InfoFragment : TSFragment() {
             if (isActive) {
                 val data = (viewModel as InfoViewModel).setTorrent(hash)
                 data.observe(this@InfoFragment) {
-                    updateUI(it, (requireActivity() as PlayActivity).torrentFileIndex)
+                    updateUI(it, (requireActivity() as PlayActivity).torrentFileId)
                 }
             }
         } catch (e: Exception) {
@@ -74,7 +73,7 @@ open class InfoFragment : TSFragment() {
     }
 
     @SuppressLint("SetTextI18n")
-    private fun updateUI(info: InfoTorrent, index: Int) {
+    private fun updateUI(info: InfoTorrent, fileId: Int) {
         lifecycleScope.launch {
             view?.findViewById<ConstraintLayout?>(R.id.clInfo)?.visibility = View.VISIBLE
             if (info.torrent == null && info.error.isNotEmpty()) {
@@ -131,7 +130,7 @@ open class InfoFragment : TSFragment() {
                             tv.text = title
                     }
 
-                    val file: FileStat? = if (index > 0 && index < torr.file_stats?.size!!) torr.file_stats?.get(index) else if (index == 0) TorrentHelper.getPlayableFiles(torr)[index] else null
+                    val file = TorrentHelper.findFile(torr, fileId)
                     val themedContext = ContextThemeWrapper(this.context, ThemeUtil.selectedTheme)
                     val color1 = ColorUtils.setAlphaComponent(getColorFromAttr(themedContext, R.attr.colorBright), 200)
                     val color2 = ColorUtils.setAlphaComponent(getColorFromAttr(themedContext, R.attr.colorBright), 240)

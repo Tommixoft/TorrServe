@@ -4,10 +4,12 @@ import android.util.Log
 import com.topjohnwu.superuser.Shell
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.app.App
+import ru.yourok.torrserve.server.api.Api
+import ru.yourok.torrserve.settings.Credentials
 import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.settings.Settings.useLocalAuth
-import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 
 class ServerFile : File(App.context.filesDir, "torrserver") {
     private val TAG = "ServerFile"
@@ -22,7 +24,9 @@ class ServerFile : File(App.context.filesDir, "torrserver") {
     }
     private val accsFile: File by lazy { File(setspath, "accs.db") }
 
-    fun run(auth: String = Settings.getServerAuth()) {
+    val replacement = ServerReplacement(this, File(App.context.filesDir, "torrserver_previous"))
+
+    fun run() {
         if (!exists())
             return
         synchronized(lock) {
@@ -35,8 +39,13 @@ class ServerFile : File(App.context.filesDir, "torrserver") {
             }
 
             val argsArr = mutableListOf<String>()
-            if (useLocalAuth() && auth.isNotBlank() && storeAccs(auth))
+            if (useLocalAuth()) {
+                // better no server than an open one the user believes to be protected
+                val credentials = Credentials.parse(Settings.getServerAuth())
+                    ?: throw ServerLoginException("no login for the local server")
+                storeAccs(credentials)
                 argsArr.add("--httpauth")
+            }
             if (Settings.isWebDAVStart())
                 argsArr.add("--webdav")
             val args = argsArr.joinToString(" ")
@@ -54,6 +63,32 @@ class ServerFile : File(App.context.filesDir, "torrserver") {
                 .add("$path -k --path $setspath --logpath $logfile $args 1>>$logfile 2>&1 &")
                 .exec()
         }
+    }
+
+    /** Asks the local server to stop and kills it when it doesn't. Returns false when it still runs. */
+    fun shutdown(): Boolean {
+        // with a remote server selected the request would stop that one
+        if (TorrService.isLocal() && Api.echo().isNotEmpty()) {
+            Api.shutdown()
+            waitUntil(3000) { Api.echo().isEmpty() }
+        }
+        if (!isRunning()) {
+            return true
+        }
+        Log.w(TAG, "process alive after shutdown request, forcing kill")
+        stop()
+        return waitUntil(2000) { !isRunning() }
+    }
+
+    private fun waitUntil(timeoutMs: Long, isDone: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!isDone()) {
+            if (System.currentTimeMillis() >= deadline) {
+                return false
+            }
+            Thread.sleep(100)
+        }
+        return true
     }
 
     fun stop() {
@@ -153,34 +188,16 @@ class ServerFile : File(App.context.filesDir, "torrserver") {
         return true
     }
 
-    private fun storeAccs(auth: String): Boolean {
-        if (auth.isNotBlank() && auth.split(":").size == 2) {
-            if (BuildConfig.DEBUG) Log.d(TAG, "storeAccs() got auth \"$auth\"")
-            try {
-                // remove stale auth
-                if (accsFile.exists() && accsFile.canWrite()) {
-                    if (BuildConfig.DEBUG) Log.d(TAG, "storeAccs() delete $accsFile")
-                    accsFile.delete()
-                }
-                // create new accs.db
-                val user = auth.split(":")[0].trim()
-                val pass = auth.split(":")[1].trim()
-                if (BuildConfig.DEBUG) Log.d(TAG, "storeAccs() save auth \"$user:$pass\" to $accsFile")
-                val content = "{\"$user\":\"$pass\"}"
-                val inputStream = ByteArrayInputStream(content.toByteArray())
-                if (accsFile.createNewFile())
-                    inputStream.use { input ->
-                        accsFile.outputStream().use { output ->
-                            input.copyTo(output)
-                            output.flush()
-                            output.close()
-                        }
-                    }
-            } catch (_: Exception) {
-                return false
-            }
-            return true
+    // Without a readable accounts file the server streams to everyone, even with --httpauth.
+    private fun storeAccs(credentials: Credentials) {
+        val newFile = File(setspath, "accs.db.new")
+        try {
+            newFile.writeText(credentials.toAccountsJson())
+        } catch (e: IOException) {
+            throw ServerLoginException("can't write the server accounts: ${e.message}")
         }
-        return false
+        if (!newFile.renameTo(accsFile)) {
+            throw ServerLoginException("can't replace the server accounts")
+        }
     }
 }
