@@ -31,8 +31,8 @@ object Api {
         }
     }
 
-    /* used for remote server version check */
-    fun remoteEcho(url: String, auth: String? = null): String {
+    /* used for remote server version check; echo needs no login, so the saved one isn't given to a server the user hasn't picked */
+    fun remoteEcho(url: String, auth: String = ""): String {
         return try {
             val host = "$url/echo"
             Net.getAuth(host, 3000, auth) // fast response, in ms

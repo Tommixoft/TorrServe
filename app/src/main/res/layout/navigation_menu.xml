@@ -196,35 +196,42 @@
                 android:layout_height="wrap_content"
                 android:background="?android:attr/listDivider" />
 
-            <FrameLayout
-                android:id="@+id/btnDonate"
+            <LinearLayout
+                android:id="@+id/restartMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="@drawable/action_selector"
-                android:padding="13dp">
+                android:orientation="vertical">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="left|center_vertical"
-                    app:srcCompat="@drawable/ic_thumb_up" />
-
-                <TextView
-                    style="@style/MainMenuTextAppearance"
-                    android:layout_width="wrap_content"
+                <FrameLayout
+                    android:id="@+id/btnRestart"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="left|center_vertical"
-                    android:paddingLeft="40dp"
-                    android:paddingStart="40dp"
-                    android:text="@string/donate" />
-            </FrameLayout>
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="@drawable/action_selector"
+                    android:padding="13dp">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="?android:attr/listDivider" />
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="left|center_vertical"
+                        app:srcCompat="@drawable/ic_restart" />
+
+                    <TextView
+                        style="@style/MainMenuTextAppearance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="left|center_vertical"
+                        android:paddingLeft="40dp"
+                        android:paddingStart="40dp"
+                        android:text="@string/restart_server" />
+                </FrameLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:attr/listDivider" />
+            </LinearLayout>
 
             <FrameLayout
                 android:id="@+id/btnUpdate"
@@ -242,6 +249,7 @@
                     app:srcCompat="@drawable/ic_refresh" />
 
                 <TextView
+                    android:id="@+id/tvUpdate"
                     style="@style/MainMenuTextAppearance"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

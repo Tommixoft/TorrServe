@@ -3,6 +3,7 @@ package ru.yourok.torrserve.utils
 import android.net.Uri
 import android.os.Build
 import info.guardianproject.netcipher.NetCipher
+import ru.yourok.torrserve.atv.Utils.isBrokenTCL
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -21,7 +22,8 @@ import javax.net.ssl.HostnameVerifier
  * Created by yourok on 07.11.17.
  */
 
-class Http(url: Uri) {
+/** [isTorrServer]: the address of the user's own server, which is often self-signed; others need a valid certificate. */
+class Http(url: Uri, private val isTorrServer: Boolean = false) {
     private var currUrl: String = url.toString()
     private var isConn: Boolean = false
     private var connection: HttpURLConnection? = null
@@ -47,9 +49,16 @@ class Http(url: Uri) {
 
             connection = if (currUrl.startsWith("https")) {
                 val conn = NetCipher.getHttpsURLConnection(url)
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    conn.sslSocketFactory = TlsSocketFactory()
+                if (isTorrServer) {
+                    if (!isBrokenTCL) {
+                        conn.sslSocketFactory = TlsSocketFactory()
+                    }
                     conn.hostnameVerifier = HostnameVerifier { _, _ -> true }   // accept any hostname
+                } else {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        conn.sslSocketFactory = TlsSocketFactory.verified()
+                    }
+                    conn.hostnameVerifier = Net.systemHostnameVerifier
                 }
                 conn
             } else {

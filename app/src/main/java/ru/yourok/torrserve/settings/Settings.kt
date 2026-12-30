@@ -4,7 +4,6 @@ import android.os.Build
 import android.os.Environment
 import android.util.Log
 import androidx.core.content.edit
-import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.R
@@ -27,7 +26,12 @@ object Settings {
     val sortTorrByTitle: Boolean
         get() = get("sort_torrents", false)
 
-    fun getServerAuth(): String = get("server_auth", "").trim()
+    private val logins = ServerLogins(
+        read = { get<String?>(it, null) },
+        write = { key, login -> set(key, login) }
+    )
+
+    fun getServerAuth(): String = get(ServerLogins.SELECTED, "").trim()
     fun useLocalAuth(): Boolean = get("local_auth", false)
     fun getHosts(): List<String> {
         val prefs = PreferenceManager.getDefaultSharedPreferences(App.context)
@@ -55,9 +59,6 @@ object Settings {
         set(discoveredServerNamesKey, names)
     }
 
-    fun getLastViewDonate() = get("last_view_donate", 0L)
-    fun setLastViewDonate(v: Long) = set("last_view_donate", v)
-
 
     fun getPlayer(): String = get(App.context.getString(R.string.player_pref_key), "")
     fun setPlayer(v: String) = set(App.context.getString(R.string.player_pref_key), v)
@@ -71,27 +72,25 @@ object Settings {
     fun isRootStart(): Boolean = get("root_start", false)
     fun isWebDAVStart(): Boolean = get("webdav_start", false)
 
-    fun showBanner(): Boolean = get("show_banner", true)
-    fun setShowBanner(v: Boolean) = set("show_banner", v)
-
     fun showCover(): Boolean = get("show_cover", true)
     fun kodiPlaylist(): Boolean = get("kodi_playlist", true)
     fun getTheme(): String = get("theme", "auto")
     fun setTheme(v: String) = set("theme", v)
 
-    fun getHost(): String = get("host", "http://localhost:8090")
+    fun getHost(): String = get("host", ServerAddress.LOCAL)
     fun setHost(host: String) {
-        var hst = host
-        if (hst.isEmpty())
-            hst = "http://localhost:8090"
-        val url = hst.toUri()
-        if (url.scheme.isNullOrBlank())
-            hst = "http://$hst"
-        if (url.port == -1)
-            hst = "$hst:8090"
-
-        set("host", hst)
+        val address = ServerAddress.normalize(host)
+        logins.switchServer(ServerAddress.isLocal(getHost()), ServerAddress.isLocal(address))
+        set("host", address)
     }
+
+    /** The server version the user has already been told about. */
+    fun getNotifiedServerVersion(): String = get("notified_server_version", "")
+    fun setNotifiedServerVersion(v: String) = set("notified_server_version", v)
+
+    /** An update was undone while maybe nobody was looking, the user still has to be told. */
+    fun isServerUpdateUndone(): Boolean = get("server_update_undone", false)
+    fun setServerUpdateUndone(v: Boolean) = set("server_update_undone", v)
 
     fun getTorrPath(): String {
         var filesDir: File?

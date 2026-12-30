@@ -20,26 +20,13 @@ class GlobalTorrService : AccessibilityService() {
         if (BuildConfig.DEBUG) Log.d(TAG, "onServiceConnected()")
         // Don't block the main thread: do the shutdown/wait/start on a background thread.
         Thread {
-            try {
-                if (Api.echo().isNotEmpty()) {
-                    Api.shutdown()
-                    // wait for the old process to release the port and exit
-                    val deadline = System.currentTimeMillis() + 3000
-                    while (System.currentTimeMillis() < deadline &&
-                        (Api.echo().isNotEmpty() || serverFile.isRunning())
-                    ) {
-                        Thread.sleep(100)
-                    }
-                }
-            } catch (e: Exception) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "shutdown() threw (not running?): ${e.message}")
+            // a silent one is left alone, it may just be starting
+            if (Api.echo().isNotEmpty()) {
+                serverFile.shutdown()
             }
-            if (!serverFile.isRunning()) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "starting server")
-                serverFile.run()
-            } else {
-                if (BuildConfig.DEBUG) Log.w(TAG, "server still running after shutdown — not starting a second instance")
-            }
+            // not serverFile.run(): the watchdog lives in TorrService, and after a crash
+            // the system may bring back this service only
+            TorrService.start()
         }.start()
         NotificationHolder.bind(this)
         NotificationHolder.refresh()
@@ -56,11 +43,7 @@ class GlobalTorrService : AccessibilityService() {
         // the user disabled accessibility (or the binding is being torn down) —
         // stop the server symmetrically with onServiceConnected starting it.
         Thread {
-            try {
-                if (Api.echo().isNotEmpty()) Api.shutdown()
-            } catch (_: Exception) {
-            }
-            if (serverFile.isRunning()) serverFile.stop()
+            serverFile.shutdown()
         }.start()
         return false
     }

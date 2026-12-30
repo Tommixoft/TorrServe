@@ -23,6 +23,8 @@ import ru.yourok.torrserve.ext.popBackStackFragment
 import ru.yourok.torrserve.server.api.Api
 import ru.yourok.torrserve.server.local.ServerFile
 import ru.yourok.torrserve.server.local.TorrService
+import ru.yourok.torrserve.settings.ServerAddress
+import ru.yourok.torrserve.settings.ServerLogins
 import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.settings.Settings.isDisableAccessibilityOnServerSwitchOn
 import ru.yourok.torrserve.ui.fragments.TSFragment
@@ -128,10 +130,10 @@ class ServerFinderFragment : TSFragment() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                var host = view?.findViewById<TextInputEditText>(R.id.etHost)?.text?.toString() ?: return@launch
-                var uri = host.toUri()
+                val input = view?.findViewById<TextInputEditText>(R.id.etHost)?.text?.toString() ?: return@launch
+                val host = ServerAddress.normalize(input)
                 // Don't allow current local IP as server address
-                uri.host?.let { hst ->
+                host.toUri().host?.let { hst ->
                     val lst = localIPs.split(",").map { ip -> ip.trim() }
                     if (lst.contains(hst)) {
                         App.toast(R.string.not_support_local_ip, true)
@@ -139,38 +141,30 @@ class ServerFinderFragment : TSFragment() {
                     }
                 }
 
-                if (uri.scheme == null || !uri.scheme!!.contains("http", true))
-                    host = "http://$host"
-
-                uri = host.toUri() // no port, set default
-                if (uri.port == -1)
-                    host += ":8090"
-
                 val oldHost = Settings.getHost()
                 val oldAuth = Settings.getServerAuth()
                 Settings.setHost(host)
-                selectedServer?.takeIf { server -> server.isMdns && server.host == host }?.let { server ->
-                    Settings.set("server_auth", server.auth)
+                selectedServer?.takeIf { server -> server.isMdns && ServerAddress.normalize(server.host) == host }?.let { server ->
+                    Settings.set(ServerLogins.SELECTED, server.auth)
                 }
                 if (Api.echo().startsWith("1.1.")) {
                     App.toast(R.string.not_support_old_server, true)
                     if (!TorrService.isLocal()) {
                         Settings.setHost(oldHost)
-                        Settings.set("server_auth", oldAuth)
+                        Settings.set(ServerLogins.SELECTED, oldAuth)
                         return@launch
                     }
                 }
 
-                if (ServerFile().exists() && TorrService.isLocal())
-                    TorrService.start()
-                else { // unload local service in case switch to remote
-                    if (Api.echo().isNotEmpty() && Accessibility.isEnabledService(App.context)) {
-                        if (isDisableAccessibilityOnServerSwitchOn()) {
-                            Accessibility.enableService(App.context, false)
-                        }
-                        TorrService.stop()
-                        ServerFile().stop() // killall 4 sure
+                if (TorrService.isLocal()) {
+                    if (ServerFile().exists()) {
+                        TorrService.start()
                     }
+                } else { // unload local service in case switch to remote
+                    if (Accessibility.isEnabledService(App.context) && isDisableAccessibilityOnServerSwitchOn()) {
+                        Accessibility.enableService(App.context, false)
+                    }
+                    TorrService.stop()
                 }
 
                 val lst = Settings.getHosts().toMutableList()
@@ -194,7 +188,7 @@ class ServerFinderFragment : TSFragment() {
         hostAdapter.clear()
 
         // add local
-        val localhost = "http://localhost:8090"
+        val localhost = ServerAddress.LOCAL
         var status = App.context.getString(R.string.local_server)
         if (TorrService.isLocal())
             status += " · ${App.context.getString(R.string.connected_host)}"
@@ -209,8 +203,10 @@ class ServerFinderFragment : TSFragment() {
                 val name = Settings.getDiscoveredServerName(host)
                 status = listOfNotNull(name, App.context.getString(R.string.connected_host)).joinToString(" · ")
             }
+            // the saved login belongs to the selected server only
+            val auth = if (host == Settings.getHost()) Settings.getServerAuth() else ""
             val remoteVersion: String = withContext(Dispatchers.IO) {
-                Api.remoteEcho(host)
+                Api.remoteEcho(host, auth)
             }
             hostAdapter.add(ServerIp(host, remoteVersion, status))
         }

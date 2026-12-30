@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.net.toUri
 import androidx.core.view.GravityCompat
+import androidx.core.view.isVisible
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -25,7 +26,6 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.firebase.analytics.FirebaseAnalytics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,8 +39,6 @@ import ru.yourok.torrserve.server.local.ServerFile
 import ru.yourok.torrserve.server.local.TorrService
 import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.ui.fragments.add.AddFragment
-import ru.yourok.torrserve.ui.fragments.donate.DonateFragment
-import ru.yourok.torrserve.ui.fragments.donate.DonateMessage
 import ru.yourok.torrserve.ui.fragments.main.servfinder.ServerFinderFragment
 import ru.yourok.torrserve.ui.fragments.main.servsets.ServerSettingsFragment
 import ru.yourok.torrserve.ui.fragments.main.settings.SettingsFragment
@@ -61,7 +59,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var viewModel: StatusViewModel
     private val themeUtil = ThemeUtil()
-    private var firebaseAnalytics: FirebaseAnalytics? = null
 
     private val onBackPressedCallback: OnBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
@@ -82,7 +79,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        firebaseAnalytics = FirebaseAnalytics.getInstance(this)
 
         themeUtil.onCreate(this)
         setContentView(R.layout.main_activity)
@@ -136,7 +132,6 @@ class MainActivity : AppCompatActivity() {
             TorrentsFragment().apply {
                 show(this@MainActivity, R.id.container)
             }
-            DonateMessage.showDonate(this)
             checkUpdate()
         }
     }
@@ -184,10 +179,16 @@ class MainActivity : AppCompatActivity() {
                 }
                 SpanFormat.format("%s ${it.removePrefix("https://")}", sIcon)
             } else it.removePrefix("http://")
+            findViewById<View>(R.id.restartMenu)?.isVisible = TorrService.isLocal()
         }
         val data = viewModel.get()
         data.observe(this) {
             statusView?.text = it
+            showNewVersion()
+            if (Settings.isServerUpdateUndone()) {
+                Settings.setServerUpdateUndone(false)
+                App.toast(R.string.server_update_undone, true)
+            }
             if (it.equals(getString(R.string.server_not_responding))) {
                 statusView?.apply {
                     background = null
@@ -296,7 +297,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkUpdate() {
         lifecycleScope.launch(Dispatchers.IO) {
-            UpdaterServer.check()
+            if (UpdaterServer.check()) {
+                withContext(Dispatchers.Main) { showNewVersion() }
+            }
+        }
+    }
+
+    // Shown in the menu as long as the local server is older, and once per version as a message.
+    private fun showNewVersion() {
+        val newVersion = UpdaterServer.getNewVersion(viewModel.get().value.orEmpty())
+        val label = getString(R.string.update)
+        findViewById<TextView>(R.id.tvUpdate)?.text = if (newVersion == null) label else "$label: $newVersion"
+        if (newVersion != null && newVersion != Settings.getNotifiedServerVersion()) {
+            Settings.setNotifiedServerVersion(newVersion)
+            App.toast("${getString(R.string.server_update)}: $newVersion", true)
         }
     }
 
@@ -599,8 +613,13 @@ class MainActivity : AppCompatActivity() {
             closeMenu()
         }
 
-        findViewById<FrameLayout>(R.id.btnDonate)?.setOnClickListener {
-            DonateFragment().show(this, R.id.container, true)
+        findViewById<FrameLayout>(R.id.btnRestart)?.setOnClickListener {
+            if (ServerFile().exists()) {
+                TorrService.restart()
+                App.toast(R.string.restarting_server)
+            } else {
+                App.toast(R.string.need_install_server)
+            }
             closeMenu()
         }
 

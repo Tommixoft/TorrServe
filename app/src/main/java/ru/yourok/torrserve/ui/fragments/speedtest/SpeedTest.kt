@@ -131,7 +131,7 @@ class SpeedTest : TSFragment() {
 
         lifecycleScope.launch(Dispatchers.IO) {
             val link = Net.getHostUrl("/download/$sizeMB")
-            val http = Http(Uri.parse(link))
+            val http = Http(Uri.parse(link), isTorrServer = true)
             try {
                 http.setAuth(Net.getAuthB64())
                 http.connect()

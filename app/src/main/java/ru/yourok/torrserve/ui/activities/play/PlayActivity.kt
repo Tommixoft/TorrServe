@@ -10,8 +10,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.firebase.analytics.FirebaseAnalytics
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.yourok.torrserve.BuildConfig
 import ru.yourok.torrserve.R
-import ru.yourok.torrserve.ad.AD
 import ru.yourok.torrserve.app.App
 import ru.yourok.torrserve.server.api.Api
 import ru.yourok.torrserve.server.local.TorrService
@@ -42,17 +41,15 @@ class PlayActivity : AppCompatActivity() {
     var torrentCategory: String = ""
     var torrentData: String = ""
     var torrentSave: Boolean = false
-    var torrentFileIndex: Int = -1
+    var torrentFileId: Int = -1 // id of the file in the torrent, callers pass it as fileindex
 
     private var userClose = false
-
-    var ad: AD? = null
+    private var isIntentProcessed = false
+    private var startJob: Job? = null
 
     private val themeUtil = ThemeUtil()
 
     val infoFragment = InfoFragment()
-
-    private var firebaseAnalytics: FirebaseAnalytics? = null
 
     private val onBackPressedCallback: OnBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
@@ -78,8 +75,6 @@ class PlayActivity : AppCompatActivity() {
 
         lifecycleScope.launch { showProgress() }
 
-        firebaseAnalytics = FirebaseAnalytics.getInstance(this)
-
         if (intent == null) {
             error(ErrIntentNull)
             return
@@ -90,8 +85,12 @@ class PlayActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // also called when the screen turns on again, the torrent is already being opened then
+        if (isIntentProcessed || startJob?.isActive == true) {
+            return
+        }
         readArgs()
-        lifecycleScope.launch(Dispatchers.IO) {
+        startJob = lifecycleScope.launch(Dispatchers.IO) {
             if (!TorrService.wait(5)) {
                 error(ErrTorrServerNotResponding)
                 delay(App.LONG_TOAST_DURATION.toLong())
@@ -170,14 +169,17 @@ class PlayActivity : AppCompatActivity() {
     }
 
     private fun processIntent() {
-        ad = AD(findViewById(R.id.ivAd), this)
-        ad?.get()
+        if (isIntentProcessed) {
+            return
+        }
         //// Play torrent
-        if (intent.hasExtra("action") && intent.getStringExtra("action") == "play")
+        if (intent.hasExtra("action") && intent.getStringExtra("action") == "play") {
+            isIntentProcessed = true
             play(false)
-        else {
+        } else {
             lifecycleScope.launch { hideProgress() }
             if (App.inForeground) {
+                isIntentProcessed = true
                 val isForceChoose = (intent.hasExtra("action") && intent.getStringExtra("action") == "choose")
                 ChooserFragment().show(this, isForceChoose) {
                     when (it) {

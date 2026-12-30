@@ -109,15 +109,16 @@ object Utils {
                     return
                 lock = true
             }
-            TorrService.wait(5)
-            if (BuildConfig.DEBUG) Log.d("*****", "updateAtvCards()")
-            var lastList = emptyList<Torrent>()
-            try {
-                lastList = Api.listTorrent()
-            } catch (_: Exception) {
-            }
-            UpdaterCards.updateCards()
+            // called on the main thread at boot, waiting there would hold up the server itself
             thread {
+                TorrService.wait(5)
+                if (BuildConfig.DEBUG) Log.d("*****", "updateAtvCards()")
+                var lastList = emptyList<Torrent>()
+                try {
+                    lastList = Api.listTorrent()
+                } catch (_: Exception) {
+                }
+                UpdaterCards.updateCards()
                 while (lock == true) {
                     var torrs = emptyList<Torrent>()
                     try {
