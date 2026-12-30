@@ -21,8 +21,6 @@ import ru.yourok.torrserve.settings.Settings
 import ru.yourok.torrserve.ui.dialogs.DialogList
 import ru.yourok.torrserve.ui.fragments.TSFragment
 import java.io.File
-import java.util.Timer
-import kotlin.concurrent.timerTask
 
 class ServerUpdateFragment : TSFragment() {
 
@@ -73,7 +71,6 @@ class ServerUpdateFragment : TSFragment() {
                 updateUI()
                 hideProgress()
             }
-            clickOnMenu()
         }
 
         vi.findViewById<Button>(R.id.btnDownloadFFProbe)?.also { btn ->
@@ -166,22 +163,6 @@ class ServerUpdateFragment : TSFragment() {
                 view?.findViewById<TextView>(R.id.tvRemoteVersion)?.text = UpdaterServer.getRemoteVersion()
             }
         }
-    }
-
-    private var countClick = 0
-    private var timer: Timer? = null
-
-    private fun clickOnMenu() {
-        if (timer != null)
-            timer?.cancel()
-        timer = Timer()
-        timer?.schedule(timerTask {
-            countClick = 0
-        }, 3000)
-
-        countClick++
-        if (countClick > 4)
-            view?.findViewById<Button>(R.id.btnUpdateDownload)?.visibility = View.VISIBLE
     }
 
     private fun installFromDownload() {

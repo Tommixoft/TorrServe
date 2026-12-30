@@ -120,7 +120,7 @@ object Net {
         }
     }
 
-    /* used for apk / server update check */
+    /* used for ads */
     fun get(url: String, duration: Int = timeout): String {
         val link = Uri.parse(url)
         if (link.scheme.equals("https", true)) {
@@ -151,6 +151,19 @@ object Net {
                 throw Exception(response.statusMessage())
             }
         }
+    }
+
+    /* the address that url redirects to, empty when it doesn't redirect */
+    fun getRedirect(url: String, duration: Int = timeout): String {
+        val conn = Jsoup.connect(url)
+            .followRedirects(false)
+            .ignoreHttpErrors(true)
+            .ignoreContentType(true)
+            .timeout(duration)
+        if (!isBrokenTCL) {
+            conn.sslSocketFactory(TlsSocketFactory())
+        }
+        return conn.execute().header("Location") ?: ""
     }
 
     fun isValidPublicIp4(ip: String?): Boolean {

@@ -14,8 +14,8 @@ android {
         //noinspection ExpiredTargetSdkVersion
         targetSdkVersion 28
         multiDexEnabled true
-        versionCode 145
-        versionName "MatriX.145.Client"
+        versionCode 200
+        versionName "Tommix.200"
         // setProperty("archivesBaseName", "TorrServe_" + versionName)
         // Use SupportLibrary for vectors
         vectorDrawables.useSupportLibrary = true
@@ -103,6 +103,7 @@ dependencies {
     def jsoupVersion = '1.16.1' // 1.16.2, 1.17.1, 1.17.2 thorow java.lang.VerifyError on api19
     //noinspection GradleDependency
     implementation "org.jsoup:jsoup:${jsoupVersion}"
+    testImplementation 'junit:junit:4.13.2'
 }
 
 repositories {
